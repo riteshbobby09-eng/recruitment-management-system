@@ -43,3 +43,6 @@ google_credentials*.json
 calendar_token.json
 token.json
 .env.*
+
+# Keep the template (it has no real values)
+!.env.example

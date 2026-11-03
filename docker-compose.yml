@@ -1,0 +1,39 @@
+# Run the whole RMS locally exactly as it will run in Azure:  docker compose up --build
+# App: http://localhost:8080   ·   API docs (Swagger): http://localhost:8000/docs
+name: rms
+
+services:
+  backend:
+    build: ./backend
+    image: rms-backend:local
+    env_file:
+      - path: backend/.env      # API keys and settings; never baked into the image or committed
+        required: false
+    environment:
+      # Keys come from the environment (later Azure Key Vault), not from the Settings page.
+      ALLOW_UI_KEY_ENTRY: "false"
+      FRONTEND_URL: http://localhost:8080
+      GOOGLE_REDIRECT_URI: http://localhost:8080/api/calendar/oauth/callback
+      CORS_ORIGINS: '["http://localhost:8080"]'
+    volumes:
+      - rms-data:/app/data
+      - rms-credentials:/app/credentials
+    ports:
+      - "8000:8000"             # optional: direct API access and /docs
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: rms-frontend:local
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rms-data:
+  rms-credentials:

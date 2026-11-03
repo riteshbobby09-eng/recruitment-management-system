@@ -1,0 +1,45 @@
+# Secrets and candidate data — never commit
+.env
+*.env
+!.env.example
+credentials/
+data/
+*.pem
+*.key
+client_secret*.json
+google_oauth_client.json
+google_token.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Build outputs and packages
+*.zip
+
+# OS / editors / local tooling
+.DS_Store
+.vscode/
+.idea/
+.claude/
+
+# Google OAuth and service-account credentials
+client_secret*.json
+credentials*.json
+service_account*.json
+google_credentials*.json
+
+# Environment secrets
+.env
+
+# Additional OAuth tokens and environment variants
+calendar_token.json
+token.json
+.env.*

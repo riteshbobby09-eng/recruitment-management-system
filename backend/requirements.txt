@@ -1,0 +1,17 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pydantic-settings>=2.4
+pyyaml>=6.0
+numpy>=1.26
+pymupdf>=1.24
+python-docx>=1.1
+sentence-transformers>=3.0
+qdrant-client>=1.10
+openai>=1.40
+langchain-core>=0.3
+langgraph>=0.2
+langgraph-checkpoint-sqlite>=2.0
+google-api-python-client>=2.140
+google-auth-oauthlib>=1.2
+requests>=2.31

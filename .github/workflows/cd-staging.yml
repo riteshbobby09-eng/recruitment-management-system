@@ -1,0 +1,97 @@
+# Continuous delivery to Azure staging.
+# Runs only after the CI workflow has finished SUCCESSFULLY on main (or by hand from the Actions tab).
+# Builds both images on GitHub's runner (linux/amd64), pushes them to Azure Container Registry,
+# and rolls the staging Container Apps to the new images. Login uses OpenID Connect: no Azure password in GitHub.
+name: CD - Azure staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC token for azure/login
+  contents: read
+
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Release gate: never deploy a commit whose CI failed.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      BACKEND_APP: ${{ vars.BACKEND_CONTAINER_APP }}
+      FRONTEND_APP: ${{ vars.FRONTEND_CONTAINER_APP }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to the registry
+        run: az acr login --name "$ACR_NAME"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ vars.ACR_NAME }}.azurecr.io/rms-backend:${{ env.SHA }}
+            ${{ vars.ACR_NAME }}.azurecr.io/rms-backend:staging
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ vars.ACR_NAME }}.azurecr.io/rms-frontend:${{ env.SHA }}
+            ${{ vars.ACR_NAME }}.azurecr.io/rms-frontend:staging
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Roll out new revisions
+        run: |
+          for pair in "$BACKEND_APP:rms-backend" "$FRONTEND_APP:rms-frontend"; do
+            app="${pair%%:*}"; image="${pair##*:}"
+            if az containerapp show -g "$RESOURCE_GROUP" -n "$app" -o none 2>/dev/null; then
+              az containerapp update -g "$RESOURCE_GROUP" -n "$app" --image "$ACR_NAME.azurecr.io/$image:$SHA" -o none
+              echo "updated $app to $image:$SHA"
+            else
+              echo "::notice::$app does not exist yet; image $image:$SHA is pushed and ready for the first creation."
+            fi
+          done
+
+      - name: Smoke test
+        run: |
+          fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n "$FRONTEND_APP" --query properties.configuration.ingress.fqdn -o tsv 2>/dev/null || true)
+          if [ -z "$fqdn" ]; then echo "::notice::Frontend not created yet; skipping smoke test."; exit 0; fi
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$fqdn/" || true)
+            # 200 = open, 401 = password gate answering: either way the app is up.
+            if [ "$code" = "200" ] || [ "$code" = "401" ]; then echo "staging is up: https://$fqdn ($code)"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::staging did not answer after deployment"; exit 1

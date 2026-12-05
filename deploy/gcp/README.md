@@ -65,11 +65,18 @@ printf 'OPENROUTER_API_KEY=%s\nGROQ_API_KEY=%s\n' "$OR" "$GQ" | gcloud compute s
 
 ## 4. Start / update
 
-Set the public host name in `Caddyfile` and `docker-compose.prod.yml` (`<ip-with-dashes>.sslip.io`), then on the VM:
+**Automatic (normal):** every push to `main` runs CI; when CI passes, `.github/workflows/cd-gcp.yml` deploys that exact
+commit to the VM with `deploy/gcp/deploy.sh` (build, restart, health check, automatic rollback). GitHub logs in to GCP
+with Workload Identity Federation (pool `github`, provider `rms-repo`, restricted to this repo's `main` branch) as
+`rms-deployer`, which can only SSH to the VM through IAP. Settings live in the GitHub environment `production`
+(variables `GCP_PROJECT`, `GCP_ZONE`, `GCP_VM`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `PUBLIC_URL`).
+
+**Manual:** Actions tab -> "CD - GCP production" -> Run workflow, or on the VM:
 ```bash
-cd /opt/rms && sudo git pull
-sudo docker compose -f docker-compose.yml -f deploy/gcp/docker-compose.prod.yml up -d --build
+cd /opt/rms && sudo git fetch origin && sudo bash deploy/gcp/deploy.sh origin/main
 ```
+First start: set the public host name in `Caddyfile` and `docker-compose.prod.yml` (`<ip-with-dashes>.sslip.io`), then
+`sudo docker compose -f docker-compose.yml -f deploy/gcp/docker-compose.prod.yml up -d --build`.
 
 ## 5. Checks
 

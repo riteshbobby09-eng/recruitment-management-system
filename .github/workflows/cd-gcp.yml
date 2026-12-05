@@ -1,0 +1,57 @@
+# Continuous delivery to the GCP VM.
+# Runs only after CI has passed on main (or by hand from the Actions tab).
+# Logs in with Workload Identity Federation (OIDC, no stored keys), SSHes to the VM through IAP,
+# deploys the exact tested commit, and rolls back automatically if the new version is unhealthy.
+name: CD - GCP production
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC token for google-github-actions/auth
+
+concurrency:
+  group: cd-gcp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Release gate: never deploy a commit whose CI failed.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Authenticate to Google Cloud (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy ${{ env.SHA }} on the VM (auto-rollback if unhealthy)
+        run: |
+          gcloud compute ssh "${{ vars.GCP_VM }}" \
+            --project "${{ vars.GCP_PROJECT }}" --zone "${{ vars.GCP_ZONE }}" \
+            --tunnel-through-iap --quiet \
+            --command "sudo git -C /opt/rms fetch -q origin && sudo git -C /opt/rms show $SHA:deploy/gcp/deploy.sh | sudo bash -s -- $SHA"
+
+      - name: Public smoke test
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ vars.PUBLIC_URL }}/" || true)
+            # 401 = password gate answering, 200 = open: either way the site is up.
+            if [ "$code" = "401" ] || [ "$code" = "200" ]; then echo "live: ${{ vars.PUBLIC_URL }} ($code)"; exit 0; fi
+            sleep 6
+          done
+          echo "::error::site did not answer after deployment"; exit 1

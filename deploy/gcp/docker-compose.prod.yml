@@ -10,7 +10,8 @@ services:
       CORS_ORIGINS: '["https://34-180-63-80.sslip.io"]'
       OAUTHLIB_INSECURE_TRANSPORT: "1"   # TLS ends at Caddy; see README
       LLM_PROVIDER: openrouter
-      OPENROUTER_MODELS: '["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3-ultra-550b-a55b:free","google/gemma-4-31b-it:free"]'
+      # gemma-4-31b-it:free removed 2026-12-05: its upstream returned 429 on every call and cost a 5 s retry wait.
+      OPENROUTER_MODELS: '["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3-ultra-550b-a55b:free"]'
       TIMEZONE: Asia/Kolkata
       SIMILARITY_THRESHOLD: "0.70"
 

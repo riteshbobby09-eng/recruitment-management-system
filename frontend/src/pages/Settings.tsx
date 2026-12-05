@@ -66,7 +66,7 @@ function LlmCard({ status, onSaved }: { status: SettingsStatus; onSaved: (s: Set
           </p>
         </>
       ) : (
-        <p className="muted small">Keys are managed in the server environment (Key Vault) for this deployment.</p>
+        <p className="muted small">Keys are managed in the server environment for this deployment.</p>
       )}
       {message && <div className={`alert alert-${message.tone}`}>{message.text}</div>}
     </section>

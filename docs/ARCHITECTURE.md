@@ -77,5 +77,5 @@ Inviting runs a LangGraph graph `prepare → approve (interrupt) → send`. The 
 
 - **Argmax matching (kept by the product owner)**: every JD line takes its most similar resume line; reuse of one resume line is reported, not prevented.
 - **Models load once** per process (lazy singletons behind a lock) and are baked into the Docker image.
-- **SQLite + embedded Qdrant** keep local setup to zero services. They are single-writer: run one backend replica, or move to PostgreSQL + Qdrant server / Azure AI Search to scale out (see DEPLOYMENT.md).
+- **SQLite + embedded Qdrant** keep local setup to zero services. They are single-writer: run one backend replica, or move to PostgreSQL + a Qdrant server to scale out (see DEPLOYMENT.md).
 - **Secrets** only from environment variables in containers; never in the image or repository.

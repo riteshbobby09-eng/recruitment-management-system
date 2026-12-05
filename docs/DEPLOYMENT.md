@@ -1,49 +1,62 @@
-# Deployment (Phase 2 — not done yet)
+# Deployment (Google Cloud)
 
-The same two Docker images that `docker compose` runs locally are what Azure runs. Nothing below has been created; do it only after the local version is approved.
+RMS runs on one Google Compute Engine VM with the same two Docker images that `docker compose` runs locally, plus Caddy for HTTPS. Step-by-step commands are in the runbook: [deploy/gcp/README.md](../deploy/gcp/README.md).
 
-## Target architecture on Azure
+## Architecture
 
-| Need | Azure service |
+| Need | Google Cloud / tool |
 |---|---|
-| Image registry | Azure Container Registry (ACR) |
-| Run frontend + backend | Azure Container Apps (one environment, two apps; frontend public, backend internal ingress) |
-| Persistent `DATA_DIR` | Azure Files share mounted at `/app/data` (one backend replica — SQLite and embedded Qdrant are single-writer) |
-| Secrets (OpenRouter key, Google OAuth JSON) | Azure Key Vault, referenced as Container App secrets |
-| Logs and monitoring | Log Analytics + Application Insights |
-| Sign-in (required before real use) | Microsoft Entra ID (Container Apps built-in authentication) |
-| Scale-out later | Azure Database for PostgreSQL + Qdrant server or Azure AI Search |
+| Compute | Compute Engine VM `rms-vm`, e2-standard-2 (2 vCPU / 8 GB), Ubuntu 24.04 LTS, Mumbai (`asia-south1-b`), Shielded VM |
+| Network | Custom VPC `rms-vpc`, subnet `10.10.0.0/24`, static external IP; firewall allows 80/443 from anywhere and SSH only from Google IAP (`35.235.240.0/20`); default network removed |
+| Containers | Docker Compose: `backend` (private), `frontend` (nginx + password gate), `caddy` (public 80/443) |
+| HTTPS | Caddy with automatic Let's Encrypt certificates; HTTP redirects to HTTPS |
+| Persistent data | Docker volumes `rms-data` (SQLite, Qdrant, uploads) and `rms-credentials` (Google OAuth) on a 100 GB disk |
+| Backups | Daily disk snapshot schedule `rms-daily-backup`, 7-day retention |
+| Secrets | Root-only files on the VM: `/opt/rms/backend/.env` (LLM keys), `/opt/rms-secrets/frontend.env` (passwords) |
+| Identity | VM service account with log/metric write only; deploy service account `rms-deployer` with SSH-through-IAP only |
+| CI/CD | GitHub Actions `ci.yml` then `cd-gcp.yml` (Workload Identity Federation, no stored keys) |
+| Cost guard | Billing budget alert (50 / 90 / 100 %) |
 
-Backend container: ≥ 2 vCPU / 4 GiB (BGE + cross-encoder on CPU). Frontend: 0.25 vCPU / 0.5 GiB with `BACKEND_URL` set to the backend app's internal URL.
+## Continuous delivery
 
-## Step outline
+1. A push to `main` runs **CI** (backend tests, frontend build, secret scan, Docker build).
+2. When CI passes, **CD - GCP production** signs in to Google Cloud with OIDC (pool `github`, provider `rms-repo`, restricted to this repository and `main`) as `rms-deployer`.
+3. It SSHes to the VM through IAP and runs `deploy/gcp/deploy.sh <commit>`: checks out that exact commit, rebuilds, restarts, waits for the backend health check.
+4. If the new release is unhealthy, the previous commit is redeployed automatically.
+5. A public smoke test confirms the site answers.
 
-1. `az group create`, `az acr create`, `az containerapp env create` (with Log Analytics), storage account + file share, `az containerapp env storage set`.
-2. Key Vault with `OPENROUTER-API-KEY`; give the backend app a managed identity with secret read access.
-3. Create the backend app (internal ingress, port 8000, volume `/app/data`, env `ALLOW_UI_KEY_ENTRY=false`, `FRONTEND_URL`, `GOOGLE_REDIRECT_URI=https://<frontend-host>/api/calendar/oauth/callback`, `CORS_ORIGINS`) and the frontend app (external ingress, port 80, `BACKEND_URL`).
-4. Register the redirect URI in the Google OAuth client.
-5. GitHub → Azure trust: an Entra app registration with a federated credential for this repository (OIDC, no stored password). Add secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and variables `ACR_NAME`, `AZURE_RESOURCE_GROUP`, `BACKEND_CONTAINER_APP`, `FRONTEND_CONTAINER_APP`.
-6. Run **Actions → Deploy to Azure** (`.github/workflows/deploy-azure.yml`, manual only): builds both images in ACR tagged with the commit SHA and rolls out new revisions.
-7. Enable Entra ID authentication on the frontend app before sharing the URL.
+Manual redeploy: **Actions → CD - GCP production → Run workflow**. Settings live in the GitHub environment `production` (variables only, no secrets).
 
-Each command will be explained and run step by step in Phase 2.
+## LLM configuration
 
-## Password gate for test deployments
+Set in `deploy/gcp/docker-compose.prod.yml`:
 
-Until Entra ID sign-in is enabled, the frontend container can require a shared password. Set these as Container App **secrets** (or in `docker compose` environment):
+| Order | Provider | Models |
+|---|---|---|
+| 1 | Groq | `qwen/qwen3.8-27b`, then `openai/gpt-oss-120b`, `openai/gpt-oss-20b` |
+| 2 | OpenRouter (fallback) | `nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, then other free models |
+
+## Password gate
+
+The frontend container requires a shared password when these are set (in production they come from `/opt/rms-secrets/frontend.env`):
 
 | Variable | Effect |
 |---|---|
 | `ACCESS_PASSWORD` | Every page and `/api` call requires sign-in as user `recruiter`. |
 | `ADMIN_PASSWORD` | User `admin` can also change Settings (API keys, Google Calendar connection); `recruiter` cannot. |
 
-Neither set → no gate (default for local `docker compose`). Implemented in `frontend/docker-entrypoint.d/40-access-password.sh`.
+Neither set → no gate (default for local `docker compose`). Implemented in `frontend/docker-entrypoint.d/40-access-password.sh`. Browsers inside apps such as WhatsApp or Gmail cannot show the sign-in prompt; open the link in Chrome or Safari.
 
-For a temporary link from a development machine without Docker, `vite preview` supports the same `ACCESS_PASSWORD` / `ACCESS_USER` variables (see `frontend/vite.config.ts`) and can be exposed with a Cloudflare quick tunnel: `cloudflared tunnel --url http://localhost:4173`.
+## Google Calendar on the server
+
+Use an OAuth client of type **Web application** whose authorised redirect URIs include `https://<host>/api/calendar/oauth/callback`, upload its JSON in Settings as `admin`, then **Connect Google Calendar**. If the OAuth consent screen is in *Testing*, Google expires the connection after 7 days; publish the app to avoid that.
+
+## Scaling and resizing
+
+- SQLite and embedded Qdrant are single-writer: run one backend. To scale out, move to PostgreSQL and a Qdrant server.
+- Resize the VM: stop it, `gcloud compute instances set-machine-type rms-vm --machine-type=e2-standard-4`, start it. Data and IP are kept.
 
 ## Cost notes
 
-- Container Apps: monthly free grant (vCPU-seconds, GiB-seconds, requests) per subscription; a backend running 24/7 at 1 vCPU / 2 GiB exceeds it slightly (a few US$ per 72 h).
-- Azure Container Registry Basic: billed per day while it exists.
-- Azure Files and Log Analytics: cents at this volume.
-- On a Free Trial with the spending limit on, usage is paid from trial credit and cannot be charged to a card. Delete the resource group after testing to stop all charges.
+- e2-standard-2 running 24×7 + 100 GB disk + snapshots + static IP: about US$ 60 / month, paid from the Google Cloud free-trial credit while it lasts.
+- When the free trial ends, Google stops the VM; nothing is charged unless the billing account is upgraded.

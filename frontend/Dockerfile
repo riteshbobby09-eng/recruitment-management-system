@@ -9,7 +9,7 @@ RUN npm run build
 FROM nginx:1.27-alpine
 # openssl hashes the optional access password at start-up.
 RUN apk add --no-cache openssl && mkdir -p /etc/nginx/auth/api
-# BACKEND_URL is substituted into the nginx config at container start (docker compose, Azure Container Apps).
+# BACKEND_URL is substituted into the nginx config at container start (docker compose, GCP VM).
 ENV BACKEND_URL=http://backend:8000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY docker-entrypoint.d/40-access-password.sh /docker-entrypoint.d/40-access-password.sh

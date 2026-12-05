@@ -1,4 +1,4 @@
-# Run the whole RMS locally exactly as it will run in Azure:  docker compose up --build
+# Run the whole RMS locally with the same images as production (GCP):  docker compose up --build
 # App: http://localhost:8080   ·   API docs (Swagger): http://localhost:8000/docs
 name: rms
 
@@ -10,7 +10,7 @@ services:
       - path: backend/.env      # API keys and settings; never baked into the image or committed
         required: false
     environment:
-      # Keys come from the environment (later Azure Key Vault), not from the Settings page.
+      # Keys come from the environment (root-only env file on the server), not from the Settings page.
       ALLOW_UI_KEY_ENTRY: "false"
       FRONTEND_URL: http://localhost:8080
       GOOGLE_REDIRECT_URI: http://localhost:8080/api/calendar/oauth/callback

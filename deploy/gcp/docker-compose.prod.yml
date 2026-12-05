@@ -1,0 +1,38 @@
+# Production overrides for the GCP VM. Run from /opt/rms:
+#   docker compose -f docker-compose.yml -f deploy/gcp/docker-compose.prod.yml up -d --build
+services:
+  backend:
+    ports: !reset []            # API stays private; only Caddy is public
+    environment:
+      ALLOW_UI_KEY_ENTRY: "false"
+      FRONTEND_URL: https://34-180-63-80.sslip.io
+      GOOGLE_REDIRECT_URI: https://34-180-63-80.sslip.io/api/calendar/oauth/callback
+      CORS_ORIGINS: '["https://34-180-63-80.sslip.io"]'
+      OAUTHLIB_INSECURE_TRANSPORT: "1"   # TLS ends at Caddy; see README
+      LLM_PROVIDER: openrouter
+      OPENROUTER_MODELS: '["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3-ultra-550b-a55b:free","google/gemma-4-31b-it:free"]'
+      TIMEZONE: Asia/Kolkata
+      SIMILARITY_THRESHOLD: "0.70"
+
+  frontend:
+    ports: !reset []
+    env_file:
+      - path: /opt/rms-secrets/frontend.env   # ACCESS_PASSWORD / ADMIN_PASSWORD (root, chmod 600)
+        required: true
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/gcp/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  caddy-data:
+  caddy-config:

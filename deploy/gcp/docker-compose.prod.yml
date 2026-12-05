@@ -11,7 +11,7 @@ services:
       OAUTHLIB_INSECURE_TRANSPORT: "1"   # TLS ends at Caddy; see README
       # Groq first (about 1 s per answer); OpenRouter free models are the automatic fallback.
       LLM_PROVIDER: groq
-      GROQ_MODELS: '["openai/gpt-oss-120b","openai/gpt-oss-20b"]'
+      GROQ_MODELS: '["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-20b"]'
       # gemma-4-31b-it:free removed 2026-12-05: its upstream returned 429 on every call and cost a 5 s retry wait.
       OPENROUTER_MODELS: '["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3-ultra-550b-a55b:free"]'
       TIMEZONE: Asia/Kolkata

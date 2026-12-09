@@ -228,7 +228,20 @@ const json = (method: string, data: unknown): RequestInit => ({
   body: JSON.stringify(data),
 });
 
+/** Signed-in shared login ("admin" or "recruiter"); null when there is no password gate (local development). */
+async function whoami(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/whoami", { cache: "no-store" });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return typeof body.user === "string" && body.user ? body.user : null;
+  } catch {
+    return null;
+  }
+}
+
 export const api = {
+  whoami,
   settings: () => request<SettingsStatus>("/api/settings"),
   listCases: () => request<CaseSummary[]>("/api/cases"),
   analytics: (days = 30, jobId: number | null = null) =>

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Case } from "../api";
+import { IsAdminContext } from "./role";
 import { ConfirmButton, ErrorBox, formatDate, roundLabel } from "./ui";
 
 const ROUND: Record<string, string> = { READY_L1: "Round 1 Technical", READY_L2: "Round 2 Technical", READY_HR: "HR Discussion" };
@@ -60,6 +61,7 @@ export default function InterviewTab({ item, onChange, calendarConnected, timezo
 function InviteForm({ item, busy, calendarConnected, timezone, run }: {
   item: Case; busy: boolean; calendarConnected: boolean; timezone: string; run: (a: () => Promise<Case>) => void;
 }) {
+  const isAdmin = useContext(IsAdminContext);
   const previous = [...item.history].reverse().find((h) => h.type === "invite")?.details;
   const [form, setForm] = useState({
     candidate_name: item.candidate_name ?? "",
@@ -98,9 +100,11 @@ function InviteForm({ item, busy, calendarConnected, timezone, run }: {
   return (
     <form className="card" onSubmit={review}>
       <h2>Schedule {ROUND[item.stage]} interview</h2>
-      {!calendarConnected && (
+      {!calendarConnected && (isAdmin ? (
         <div className="alert alert-warn">Google Calendar is not connected. <Link to="/settings">Connect it in Settings</Link> before scheduling.</div>
-      )}
+      ) : (
+        <div className="alert alert-warn">Interview invites are not available right now. Please contact your administrator.</div>
+      ))}
       <div className="form-grid">
         <label>Candidate name *<input className="input" value={form.candidate_name} onChange={set("candidate_name")} /></label>
         <label>

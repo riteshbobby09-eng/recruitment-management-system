@@ -19,6 +19,13 @@ chmod 644 "$AUTH_DIR/htpasswd"
 cat > "$AUTH_DIR/server.conf" <<'EOF'
 auth_basic "RMS recruiter testing";
 auth_basic_user_file /etc/nginx/auth/htpasswd;
+
+# Tells the web app which shared login is signed in, so Settings is shown only to "admin".
+location = /api/whoami {
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    return 200 '{"user":"$remote_user"}';
+}
 EOF
 
 # Testers use the app; only "admin" may change API keys or the Google Calendar connection.

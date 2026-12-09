@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, type Case, type Evidence, type QAResult } from "../api";
 import { ErrorBox } from "./ui";
 
@@ -50,13 +49,11 @@ export default function QATab({ item, llmReady, initialQuestion }: Props) {
       <section className="card">
         <h2>Ask about the candidate's evidence</h2>
         <p className="muted small">
-          Answers come only from retrieved JD and resume lines (Qdrant + cross-encoder), with line citations. Read-only: Q&A never
-          changes the candidate's stage.
+          Answers are based only on this candidate's resume and the job description, with line references. Asking questions
+          never changes the candidate's stage.
         </p>
         {!llmReady && (
-          <div className="alert alert-warn">
-            No LLM API key yet. <Link to="/settings">Open Settings</Link>, paste your free OpenRouter key and click "Save & test".
-          </div>
+          <div className="alert alert-warn">Ask AI is not available right now. Please contact your administrator.</div>
         )}
         <form className="row" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
           <input className="input grow" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)}
@@ -73,9 +70,8 @@ export default function QATab({ item, llmReady, initialQuestion }: Props) {
         <section key={turns.length - i} className="card">
           <p className="question">Q: {t.question}</p>
           <div className="answer">{t.answer}</div>
-          <p className="muted small">{t.provider} · {t.model} · {t.seconds}s</p>
           <details>
-            <summary>Evidence used ({t.jd_evidence.length} JD, {t.resume_evidence.length} resume lines)</summary>
+            <summary>View supporting evidence</summary>
             <div className="grid-2">
               <EvidenceList title="Job description" items={t.jd_evidence} prefix="JD" />
               <EvidenceList title="Resume" items={t.resume_evidence} prefix="R" />
@@ -95,7 +91,6 @@ function EvidenceList({ title, items, prefix }: { title: string; items: Evidence
         {items.map((e) => (
           <li key={e.line}>
             <span className={`tag ${prefix === "R" ? "tag-r" : ""}`}>{prefix}{e.line}</span>{e.text}
-            <small className="muted"> · BGE {e.bge_similarity.toFixed(2)} · rerank {e.reranker_score.toFixed(2)}</small>
           </li>
         ))}
       </ul>

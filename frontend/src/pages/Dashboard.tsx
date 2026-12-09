@@ -301,7 +301,7 @@ function AskAICard({ candidates }: { candidates: CaseSummary[] }) {
   return (
     <section className="card ai-card">
       <div className="ai-head"><Sparkles size={18} aria-hidden="true" /><h2>Ask AI</h2></div>
-      <p className="small">Answers cite the candidate's resume and JD lines. Powered by OpenRouter.</p>
+      <p className="small">Answers cite the candidate's resume and JD lines.</p>
       <label className="ai-label" htmlFor="ai-candidate">Candidate</label>
       <select id="ai-candidate" className="input" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
         {candidates.map((c) => <option key={c.id} value={c.id}>{candidateLabel(c)} · {c.job_title ?? c.jd_filename}</option>)}
@@ -379,7 +379,7 @@ function JobsCard({ data }: { data: Analytics }) {
               <li key={m.requirement}><span>{m.requirement}</span><b>{m.share}%</b></li>
             ))}
           </ul>
-          <small className="muted">Share of evaluated candidates whose resume had no line ≥ the similarity threshold.</small>
+          <small className="muted">Share of evaluated candidates whose resume shows no clear match for this requirement.</small>
         </div>
       )}
     </section>

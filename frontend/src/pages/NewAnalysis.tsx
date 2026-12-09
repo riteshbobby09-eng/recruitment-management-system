@@ -118,7 +118,7 @@ export default function NewAnalysis({ modelsLoaded }: { modelsLoaded: boolean })
         {!job?.jd && <div className="alert alert-warn">Save a JD for this position before adding resumes.</div>}
         <DropZone label="Candidate resumes" multiple files={resumes} onFiles={setResumes} />
         <div className="upload-actions">
-          {!modelsLoaded && <div className="alert alert-warn">Models are still loading. The first start downloads them (~550 MB); analysis will wait for them.</div>}
+          {!modelsLoaded && <div className="alert alert-warn">The system is starting up. Evaluation will begin in a moment.</div>}
           <button className="btn btn-primary" disabled={!job?.jd || !resumes.length || busy}>
             {busy
               ? `Analysing ${Math.min(results.length + 1, resumes.length)} of ${resumes.length}…`

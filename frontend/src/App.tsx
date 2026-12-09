@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { FileUp, History as HistoryIcon, LayoutDashboard, Settings as SettingsIcon, Users } from "lucide-react";
 import { api, type SettingsStatus } from "./api";
 import Dashboard from "./pages/Dashboard";
@@ -9,6 +9,7 @@ import Candidates from "./pages/Candidates";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import { JobsProvider } from "./components/jobs";
+import { IsAdminContext } from "./components/role";
 
 function useSystemStatus() {
   const [status, setStatus] = useState<SettingsStatus | null>(null);
@@ -25,17 +26,27 @@ function useSystemStatus() {
   return { status, offline };
 }
 
+function useRole() {
+  // undefined = still checking; null = no password gate; otherwise the signed-in login name.
+  const [user, setUser] = useState<string | null | undefined>(undefined);
+  useEffect(() => { api.whoami().then(setUser); }, []);
+  return { known: user !== undefined, isAdmin: user === null || user === "admin" };
+}
+
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/new", label: "Upload JD & Resume", icon: FileUp },
   { to: "/candidates", label: "Candidate reports", icon: Users },
   { to: "/history", label: "Evaluation history", icon: HistoryIcon },
-  { to: "/settings", label: "Settings", icon: SettingsIcon },
+  { to: "/settings", label: "Settings", icon: SettingsIcon, adminOnly: true },
 ];
 
 export default function App() {
   const { status, offline } = useSystemStatus();
+  const role = useRole();
+  const nav = NAV.filter((item) => !item.adminOnly || (role.known && role.isAdmin));
   return (
+    <IsAdminContext.Provider value={role.known && role.isAdmin}>
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
@@ -43,7 +54,7 @@ export default function App() {
           <span className="nav-text">Recruit Hub<br /><small>JD–Resume Intelligence</small></span>
         </div>
         <nav aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} title={label}><Icon size={17} aria-hidden="true" /><span className="nav-text">{label}</span></NavLink>
           ))}
         </nav>
@@ -63,11 +74,12 @@ export default function App() {
             <Route path="/candidates" element={<Candidates />} />
             <Route path="/history" element={<History />} />
             <Route path="/cases/:id" element={<CaseDetail status={status} />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings" element={!role.known ? null : role.isAdmin ? <Settings /> : <Navigate to="/" replace />} />
           </Routes>
         </JobsProvider>
       </main>
     </div>
+    </IsAdminContext.Provider>
   );
 }
 

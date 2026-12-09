@@ -25,27 +25,23 @@ function LlmCard({ status, onSaved }: { status: SettingsStatus; onSaved: (s: Set
     onSaved(await api.saveLlmKey(provider, key.trim()));
     setKey("");
     const t = await api.testLlm();
-    return `Key saved and working. ${t.provider} answered "${t.reply}" using ${t.model} in ${t.seconds}s.`;
+    return `Saved. Ask AI is working (answered in ${t.seconds}s).`;
   });
   const test = () => act(async () => {
     const t = await api.testLlm();
-    return `Connection works. ${t.provider} answered "${t.reply}" using ${t.model} in ${t.seconds}s.`;
+    return `Ask AI is working (answered in ${t.seconds}s).`;
   });
+  const backupReady = status.llm.fallbacks.some((f) => f.key_present);
 
   return (
     <section className="card">
-      <h2>LLM for recruiter Q&A</h2>
+      <h2>Ask AI</h2>
       <dl className="details">
-        <dt>Main provider</dt><dd>{status.llm.provider}</dd>
-        <dt>API key</dt><dd>{status.llm.key_present ? <span className="badge badge-good">Configured</span> : <span className="badge badge-warn">Missing</span>}</dd>
-        <dt>Backup providers</dt>
+        <dt>Status</dt><dd>{status.llm.key_present ? <span className="badge badge-good">Ready</span> : <span className="badge badge-warn">Not configured</span>}</dd>
+        <dt>Backup service</dt>
         <dd>
-          {status.llm.fallbacks.filter((f) => f.provider !== "azure_openai" || f.key_present).map((f) => (
-            <span key={f.provider} className={`badge ${f.key_present ? "badge-good" : "badge-neutral"}`} style={{ marginRight: 6 }}>
-              {f.provider}: {f.key_present ? "ready" : "no key"}
-            </span>
-          ))}
-          <div className="muted small">Used automatically, in order, when the main provider is busy or rate-limited.</div>
+          {backupReady ? <span className="badge badge-good">Available</span> : <span className="badge badge-neutral">Not configured</span>}
+          <div className="muted small">Used automatically when the main service is busy.</div>
         </dd>
       </dl>
       {status.llm.ui_key_entry ? (
@@ -118,7 +114,7 @@ export default function Settings() {
           <ol className="steps-list">
             <li>
               <b>OAuth client JSON</b> — {status.calendar.client_configured ? <span className="badge badge-good">Uploaded</span> : <span className="badge badge-warn">Missing</span>}
-              <p className="muted small">Google Cloud Console → APIs & Services → Credentials → your Desktop OAuth client → Download JSON.</p>
+              <p className="muted small">Google Cloud Console → APIs & Services → Credentials → your <b>Web application</b> OAuth client (its redirect URIs must include the callback URL below) → Download JSON.</p>
               <input type="file" accept=".json,application/json" onChange={(e) => uploadSecret(e.target.files?.[0])} />
             </li>
             <li>
@@ -139,14 +135,10 @@ export default function Settings() {
         <LlmCard status={status} onSaved={setStatus} />
 
         <section className="card">
-          <h2>Matching</h2>
+          <h2>Evaluation settings</h2>
           <dl className="details">
-            <dt>Embedding model</dt><dd>{status.embedding_model}</dd>
-            <dt>Reranker (Q&A)</dt><dd>{status.reranker_model}</dd>
-            <dt>Similarity threshold</dt><dd>{status.similarity_threshold.toFixed(2)}</dd>
-            <dt>Method</dt><dd>Argmax: each JD line takes its most similar resume line; reuse is reported</dd>
+            <dt>Match threshold</dt><dd>{Math.round(status.similarity_threshold * 100)}% (a JD requirement counts as matched at or above this)</dd>
             <dt>Timezone</dt><dd>{status.timezone}</dd>
-            <dt>Models</dt><dd>{status.models_loaded ? <span className="badge badge-good">Loaded</span> : <span className="badge badge-warn">Loading…</span>}</dd>
           </dl>
         </section>
       </div>

@@ -47,11 +47,12 @@ export default function App() {
             <NavLink key={to} to={to} end={end} title={label}><Icon size={17} aria-hidden="true" /><span className="nav-text">{label}</span></NavLink>
           ))}
         </nav>
+        {/* Recruiters see a plain notice only when something needs attention; nothing when all is well. */}
         <div className="system">
-          <Indicator ok={!offline} label={offline ? "Backend offline" : "Backend online"} />
-          <Indicator ok={!!status?.models_loaded} label={status?.models_loaded ? "Models ready" : "Loading models…"} />
-          <Indicator ok={!!status?.llm.key_present} label={status?.llm.key_present ? `Ask AI: ${status.llm.provider}` : "Ask AI: key missing"} />
-          <Indicator ok={!!status?.calendar.connected} label={status?.calendar.connected ? "Google Meet connected" : "Google Meet not connected"} />
+          {offline && <Indicator ok={false} label="Service unavailable — please refresh shortly" />}
+          {!offline && status && !status.models_loaded && <Indicator ok={false} label="Starting up…" />}
+          {!offline && status && !status.llm.key_present && <Indicator ok={false} label="Ask AI unavailable" />}
+          {!offline && status && !status.calendar.connected && <Indicator ok={false} label="Interview invites unavailable" />}
         </div>
       </aside>
       <main className="content">

@@ -191,7 +191,7 @@ function EvidencePanel({ title, note, groups, empty }: { title: string; note: st
                 <span className="sr-only">Resume evidence: </span>
                 {m.semantic_match ? m.resume_text : (
                   <>
-                    <span className="badge badge-warn ev-below">Below threshold — closest resume line</span>
+                    <span className="badge badge-warn ev-below">No clear match — closest resume line</span>
                     <span className="ev-closest">{m.resume_text}</span>
                   </>
                 )}
